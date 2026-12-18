@@ -115,4 +115,17 @@ describe('campaign UI flow',()=>{
   fireEvent.click(screen.getByRole('button',{name:/save provider settings/i}));
   expect(screen.getByText('AI PROVIDER READY')).toBeInTheDocument();
  });
+ it('switches the sticky story header to a simplified compact bar when scrolled down',async()=>{
+  render(<App/>);
+  fireEvent.click(await screen.findByRole('button',{name:/begin a new story/i}));
+  fireEvent.change(screen.getByPlaceholderText('What are you called?'),{target:{value:'Mira'}});
+  fireEvent.change(screen.getByLabelText('Your character, in your words'),{target:{value:'A curious mapmaker seeking a lost road.'}});
+  fireEvent.click(screen.getByRole('button',{name:/create character/i}));
+  expect(await screen.findByText('Mira',{selector:'.character-name'})).toBeInTheDocument();
+  expect(document.querySelector('.story-top-compact')).not.toBeInTheDocument();
+  Object.defineProperty(window,'scrollY',{value:220,writable:true,configurable:true});
+  fireEvent.scroll(window);
+  await waitFor(()=>expect(document.querySelector('.story-top.scrolled .story-top-compact')).toBeInTheDocument());
+  expect(document.querySelector('.story-top-compact')?.textContent).toContain('The Lantern at Briar Glen');
+ });
 });

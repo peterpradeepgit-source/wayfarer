@@ -22,44 +22,62 @@ const categories:Array<[ActionCategory,RegExp]>=[
  ['physical',/\b(push|pull|lift|break|jump|run|swim|carry|climb)\b/],
 ];
 
+const EASY_CUE=/\b(minor|simple|basic|cantrip|small|gentle|careful|distracted|sleeping|unlocked|dim|cover|shadow)\b/;
+const HARD_CUE=/\b(master|ancient|cursed|forbidden|grand|impossible|blind|vault|giant|dragon|heavy|fortified|heavily)\b/;
+
+function dcLabelFor(dc:number){
+ if(dc<=7)return `Very Easy (DC ${dc})`;
+ if(dc<=11)return `Easy (DC ${dc})`;
+ if(dc<=13)return `Moderate (DC ${dc})`;
+ if(dc<=17)return `Medium (DC ${dc})`;
+ if(dc<=22)return `Hard (DC ${dc})`;
+ return `Very Hard (DC ${dc})`;
+}
+
+function scaledCheck(kind:'ability_check'|'skill_check',ability:ProposedCheck['ability'],skill:ProposedCheck['skill']|undefined,baseDc:number,normalized:string,potentialBacklash:string){
+ const delta=HARD_CUE.test(normalized)&&!EASY_CUE.test(normalized)?3:EASY_CUE.test(normalized)&&!HARD_CUE.test(normalized)?-3:0;
+ const dc=Math.max(8,Math.min(22,baseDc+delta));
+ return {requiresCheck:true,proposedCheck:{kind,ability,...(skill?{skill}:{}),dc,dcLabel:dcLabelFor(dc)},potentialBacklash};
+}
+
 function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'moderate'|'high'):{requiresCheck:boolean;proposedCheck?:ProposedCheck;potentialBacklash?:string}{
  if(category==='combat'){
   const agile=/\b(shoot|bow|arrow|dodge|dagger|finesse|parry)\b/.test(normalized);
   const skill=agile?'acrobatics':'athletics';
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill,ability:SRD_52_SKILL_ABILITIES[skill],dc:14,dcLabel:'Medium (DC 14)'},potentialBacklash:'Counterstrike or physical injury on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,14,normalized,'Counterstrike or physical injury on failure');
  }
  if(category==='magical'){
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill:'arcana',ability:SRD_52_SKILL_ABILITIES.arcana,dc:15,dcLabel:'Medium (DC 15)'},potentialBacklash:'Arcane backlash or loss of control on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.arcana,'arcana',15,normalized,risk==='high'?'Arcane backlash or loss of control on failure':'Spell fizzles without backlash');
  }
  if(category==='stealth'){
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill:'stealth',ability:SRD_52_SKILL_ABILITIES.stealth,dc:13,dcLabel:'Moderate (DC 13)'},potentialBacklash:'Exposure or heightened alert on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.stealth,'stealth',13,normalized,'Exposure or heightened alert on failure');
  }
  if(category==='physical'){
   const agile=/\b(balance|acrobat|flip|tumble|dodge|leap|jump)\b/.test(normalized);
   const skill=agile?'acrobatics':'athletics';
-  const dc=risk==='high'?15:13;
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill,ability:SRD_52_SKILL_ABILITIES[skill],dc,dcLabel:risk==='high'?'Medium (DC 15)':'Moderate (DC 13)'},potentialBacklash:risk==='high'?'Hard impact or physical strain on failure':'Lost footing on failure'};
+  const baseDc=risk==='high'?15:13;
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,baseDc,normalized,risk==='high'?'Hard impact or physical strain on failure':'Lost footing on failure');
  }
  if(category==='survival'){
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill:'survival',ability:SRD_52_SKILL_ABILITIES.survival,dc:13,dcLabel:'Moderate (DC 13)'},potentialBacklash:'Lost time or rougher terrain on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.survival,'survival',13,normalized,'Lost time or rougher terrain on failure');
  }
  if(category==='social'){
   const stakes=/\b(persuade|convince|deceive|bluff|intimidate|threaten|bribe|negotiate)\b/.test(normalized)||risk==='high';
   if(!stakes)return {requiresCheck:false};
   const skill=/\b(deceive|bluff|lie)\b/.test(normalized)?'deception':/\b(intimidate|threaten)\b/.test(normalized)?'intimidation':'persuasion';
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill,ability:SRD_52_SKILL_ABILITIES[skill],dc:13,dcLabel:'Moderate (DC 13)'},potentialBacklash:'Suspicion or cooled disposition on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,13,normalized,'Suspicion or cooled disposition on failure');
  }
  if(category==='investigation'){
   const activeSearch=/\b(search|investigate|decode|cipher|trap|lock|hidden|secret|wax|seal|rune)\b/.test(normalized)||risk==='high';
   if(!activeSearch)return {requiresCheck:false};
   const skill=/\b(listen|spot|watch)\b/.test(normalized)?'perception':'investigation';
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill,ability:SRD_52_SKILL_ABILITIES[skill],dc:12,dcLabel:'Easy-Medium (DC 12)'},potentialBacklash:'Missed clue or wasted time on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,12,normalized,'Missed clue or wasted time on failure');
  }
  if(category==='crafting'){
-  return {requiresCheck:true,proposedCheck:{kind:'skill_check',skill:'sleightOfHand',ability:SRD_52_SKILL_ABILITIES.sleightOfHand,dc:13,dcLabel:'Moderate (DC 13)'},potentialBacklash:'Botched materials or minor mishap on failure'};
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.sleightOfHand,'sleightOfHand',13,normalized,'Botched materials or minor mishap on failure');
  }
  if(risk==='high'){
-  return {requiresCheck:true,proposedCheck:{kind:'ability_check',ability:'wisdom',dc:14,dcLabel:'Medium (DC 14)'},potentialBacklash:'Unexpected hazard on failure'};
+  return scaledCheck('ability_check','wisdom',undefined,14,normalized,'Unexpected hazard on failure');
  }
  return {requiresCheck:false};
 }
@@ -67,7 +85,8 @@ function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'mode
 function classifySegment(segment:string){
  const normalized=segment.toLowerCase();
  const category=categories.find(([,pattern])=>pattern.test(normalized))?.[0]??'custom';
- const risk:'low'|'moderate'|'high'=category==='combat'||category==='magical'||/\b(risk|danger|edge|unstable|force|leap|fall|fire)\b/.test(normalized)?'high':category==='social'||category==='stealth'||category==='investigation'?'moderate':'low';
+ const gentleMagic=category==='magical'&&EASY_CUE.test(normalized)&&!/\b(dark|curse|forbidden|blood|summon|fireball|lightning|blast|bolt)\b/.test(normalized);
+ const risk:'low'|'moderate'|'high'=category==='combat'||(category==='magical'&&!gentleMagic)||/\b(risk|danger|edge|unstable|force|leap|fall|fire)\b/.test(normalized)?'high':category==='social'||category==='stealth'||category==='investigation'||gentleMagic?'moderate':'low';
  const check=proposeCheck(category,normalized,risk);
  return {category,risk,check};
 }

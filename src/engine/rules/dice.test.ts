@@ -13,4 +13,20 @@ describe('safe dice expression roller',()=>{
  });
  it('validates the secure random integer bounds',()=>{expect(()=>secureRandomInt(3,2)).toThrow();expect(()=>secureRandomInt(1,Number.MAX_SAFE_INTEGER)).toThrow();});
  it('rejects a random source that returns an invalid face',()=>expect(()=>rollDice('d6',()=>0)).toThrow('outside the die'));
+ it('produces a uniform d20 distribution without skewing toward 1',()=>{
+  const counts=new Array<number>(20).fill(0);
+  const samples=2000;
+  let sum=0;
+  for(let i=0;i<samples;i++){
+   const value=secureRandomInt(1,20);
+   expect(value).toBeGreaterThanOrEqual(1);
+   expect(value).toBeLessThanOrEqual(20);
+   counts[value-1]++;
+   sum+=value;
+  }
+  const mean=sum/samples;
+  expect(mean).toBeGreaterThan(9.5);
+  expect(mean).toBeLessThan(11.5);
+  for(const count of counts)expect(count).toBeGreaterThan(50);
+ });
 });

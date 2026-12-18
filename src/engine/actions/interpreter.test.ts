@@ -16,5 +16,10 @@ describe('free-form action categorization',()=>{
   expect(parsed.steps?.[0]).toMatchObject({category:'stealth',requiresCheck:true});
   expect(parsed.steps?.[1]).toMatchObject({category:'investigation',requiresCheck:true});
  });
+ it('scales DCs and magical risk across easy, moderate, and hard cues instead of hardcoding 15',()=>{
+  expect(interpretAction('I cast minor light cantrip')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
+  expect(interpretAction('I quietly sneak through the dim shadow')).toMatchObject({category:'stealth',proposedCheck:{dc:10}});
+  expect(interpretAction('I decode the ancient forbidden seal')).toMatchObject({category:'investigation',proposedCheck:{dc:15}});
+ });
  it('rejects blank input',()=>expect(()=>interpretAction('   ')).toThrow());
 });

@@ -15,7 +15,7 @@
     "src/engine/abilities/abilities.ts": {"role":"Unlearned ability detection, bounded homebrew proposals, learning, 5 mastery stages, anti-farming, branching evolutions","lines":298,"exports":["stageForXp","masteryModifier","detectAbilityAttempt","applyAbilityOutcome","upsertAbility","setAbilityStatus","availableEvolutions","evolveAbility"]},
     "src/engine/combat/combat.ts": {"role":"Deterministic structured combat (AC, attack profile, initiative, crits/fumbles, defend, flee, enemy turns)","lines":175,"exports":["characterArmorClass","characterAttackProfile","resolveStrike","startEncounter","performPlayerAttack","performPlayerDefend","attemptFleeEncounter"]},
     "src/engine/world/world.ts": {"role":"Setting-aware entity seeding, causal action/encounter world reactions, 4h in-game agenda checkpoints","lines":194,"exports":["seedWorldEntities","evaluateWorldReaction","evaluateEncounterWorldImpact","advanceWorldCheckpoints"]},
-    "src/engine/actions/interpreter.ts": {"role":"Deterministic action categorization, sequential compound steps, SRD skill/DC check proposal, risk & potentialBacklash","lines":86,"exports":["ActionCategorySchema","ProposedCheckSchema","ActionStepSchema","ActionInterpretationSchema","interpretAction"]},
+    "src/engine/actions/interpreter.ts": {"role":"Deterministic action categorization, sequential compound steps, context-scaled SRD skill/DC check proposal, risk & potentialBacklash","lines":105,"exports":["ActionCategorySchema","ProposedCheckSchema","ActionStepSchema","ActionInterpretationSchema","interpretAction"]},
     "src/engine/consequences/consequences.ts": {"role":"Deterministic proportionate backlash & condition calculator over outcome tiers","lines":78,"exports":["evaluateConsequences"]},
     "src/engine/character-creation.ts": {"role":"SRD 5.2.1 classes, backgrounds, standard-array swap, +2/+1 or +1x3, startingInventory","lines":59,"exports":["CLASS_PROFILES","BACKGROUND_RULES","defaultAbilityIncreases","applyBackgroundIncreases","reassignStandardArray","startingInventory"]},
     "src/engine/rules/dice.ts": {"role":"Safe dice parser (schema-aligned bounds) + CSPRNG/injected RNG roller","lines":25,"exports":["DiceExpressionSchema","secureRandomInt","rollDice"]},
@@ -23,8 +23,8 @@
     "src/engine/story.ts": {"role":"Setting-aware offline narrator reflecting resolved check outcomes & consequences","lines":62,"exports":["narrateTurn","narrate"]},
     "src/features/characters/concepts.ts": {"role":"18 fantasy character concept prompts + non-repeating picker","lines":27,"exports":["CHARACTER_CONCEPT_SUGGESTIONS","pickCharacterConceptSuggestion"]},
     "src/state/store.ts": {"role":"Zustand transient campaign list cache (setCampaigns, upsert, remove)","lines":4,"exports":["useCampaignStore"]},
-    "src/ui/App.tsx": {"role":"Screens, modals, encounter panel, pre-roll risk confirm, Inventory drawer, Quests & World panel, AI concept refiner, quick provider presets & tester","lines":173,"exports":["default App"]},
-    "src/ui/styles.css": {"role":"Custom CSS + Tailwind base + responsive media queries + modals + combat/abilities/world/inventory/presets styles","lines":27},
+    "src/ui/App.tsx": {"role":"Screens, modals, encounter panel, pre-roll risk confirm, Inventory drawer, Quests & World panel, AI concept refiner, quick provider presets & tester, sticky compact scroll header & roll breakdown","lines":174,"exports":["default App"]},
+    "src/ui/styles.css": {"role":"Custom CSS + Tailwind base + responsive media queries + sticky chrome/character-card + modals + combat/abilities/world/inventory/presets styles","lines":28},
     "src/main.tsx": {"role":"React root mount + prod SW registration","lines":3},
     "public/sw.js": {"role":"App-shell & GET cache service worker (wayfarer-shell-v2 precaching /wayfarer.svg)","lines":4},
     "scripts/run-tests.mjs": {"role":"Single-worker Vitest runner (ignores vitest.config.ts)","lines":12}
@@ -63,7 +63,7 @@
     "evaluateWorldReaction": "src/engine/world/world.ts:57-120",
     "evaluateEncounterWorldImpact": "src/engine/world/world.ts:122-154",
     "advanceWorldCheckpoints": "src/engine/world/world.ts:156-194",
-    "interpretAction": "src/engine/actions/interpreter.ts:72-86",
+    "interpretAction": "src/engine/actions/interpreter.ts:95-105",
     "evaluateConsequences": "src/engine/consequences/consequences.ts:24-78",
     "startingInventory": "src/engine/character-creation.ts:49",
     "resolveCheck": "src/engine/rules/srd52.ts:29-40",
@@ -97,7 +97,7 @@
     "docs/context/DEVELOPMENT_ROADMAP.md": "M0-M6 milestones, P0-P3 backlog, unit/integration/e2e/AI scenario tests"
   },
   "tests": {
-    "runner": "scripts/run-tests.mjs (17 files, 101 tests)",
+    "runner": "scripts/run-tests.mjs (17 files, 104 tests)",
     "files": ["src/domain.test.ts","src/data/db.test.ts","src/ai/provider.test.ts","src/application/campaign-service.test.ts","src/application/long-campaign.test.ts","src/application/turn-coordinator.test.ts","src/engine/abilities/abilities.test.ts","src/engine/actions/interpreter.test.ts","src/engine/character-creation.test.ts","src/engine/combat/combat.test.ts","src/engine/consequences/consequences.test.ts","src/engine/rules/dice.test.ts","src/engine/rules/srd52.test.ts","src/engine/story.test.ts","src/engine/world/world.test.ts","src/features/characters/concepts.test.ts","src/ui/App.test.tsx"]
   },
   "known_gaps_and_bugs": {
