@@ -17,7 +17,7 @@ const categories:Array<[ActionCategory,RegExp]>=[
  ['investigation',/\b(inspect|search|examine|investigate|study|look|listen|read|decode|cipher)\b/],
  ['stealth',/\b(sneak|hide|conceal|quietly|sneaking|pickpocket)\b/],
  ['survival',/\b(survive|forage|camp|hunt|navigate|track|weather|shelter)\b/],
- ['crafting',/\b(craft|repair|build|brew|forge|make|mix)\b/],
+ ['crafting',/\b(craft|repair|build|brew|forge|make|mix|bandage|poultice|salve|potion|elixir|remedy|heal|healing|mend|cure)\b/],
  ['exploration',/\b(approach|enter|leave|travel|cross|follow|explore|go|move|open)\b/],
  ['physical',/\b(push|pull|lift|break|jump|run|swim|carry|climb)\b/],
 ];
@@ -47,7 +47,8 @@ function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'mode
   return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,14,normalized,'Counterstrike or physical injury on failure');
  }
  if(category==='magical'){
-  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.arcana,'arcana',15,normalized,risk==='high'?'Arcane backlash or loss of control on failure':'Spell fizzles without backlash');
+  const baseDc=risk==='moderate'&&!EASY_CUE.test(normalized)?12:15;
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.arcana,'arcana',baseDc,normalized,risk==='high'?'Arcane backlash or loss of control on failure':'Spell fizzles without backlash');
  }
  if(category==='stealth'){
   return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.stealth,'stealth',13,normalized,'Exposure or heightened alert on failure');
@@ -74,7 +75,9 @@ function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'mode
   return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,12,normalized,'Missed clue or wasted time on failure');
  }
  if(category==='crafting'){
-  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.sleightOfHand,'sleightOfHand',13,normalized,'Botched materials or minor mishap on failure');
+  const medicinal=/\b(heal|healing|cure|mend|bandage|salve|poultice|potion|elixir|remedy|medicine|first aid)\b/.test(normalized);
+  const skill=medicinal?'medicine':'sleightOfHand';
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,medicinal?12:13,normalized,medicinal?'Treatment fell short without recovery':'Botched materials or minor mishap on failure');
  }
  if(risk==='high'){
   return scaledCheck('ability_check','wisdom',undefined,14,normalized,'Unexpected hazard on failure');
@@ -85,7 +88,7 @@ function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'mode
 function classifySegment(segment:string){
  const normalized=segment.toLowerCase();
  const category=categories.find(([,pattern])=>pattern.test(normalized))?.[0]??'custom';
- const gentleMagic=category==='magical'&&EASY_CUE.test(normalized)&&!/\b(dark|curse|forbidden|blood|summon|fireball|lightning|blast|bolt)\b/.test(normalized);
+ const gentleMagic=category==='magical'&&(EASY_CUE.test(normalized)||/\b(heal|healing|cure|mend|restore|soothe|calm|purify|cleanse)\b/.test(normalized))&&!/\b(dark|curse|forbidden|blood|summon|fireball|lightning|blast|bolt)\b/.test(normalized);
  const risk:'low'|'moderate'|'high'=category==='combat'||(category==='magical'&&!gentleMagic)||/\b(risk|danger|edge|unstable|force|leap|fall|fire)\b/.test(normalized)?'high':category==='social'||category==='stealth'||category==='investigation'||gentleMagic?'moderate':'low';
  const check=proposeCheck(category,normalized,risk);
  return {category,risk,check};

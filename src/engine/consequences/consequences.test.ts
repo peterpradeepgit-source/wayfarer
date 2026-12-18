@@ -21,4 +21,16 @@ describe('deterministic consequence engine',()=>{
  it('scales combat failure backlash by risk',()=>{
   expect(evaluateConsequences({...base,category:'combat',risk:'high',tier:'failure'}).hpDelta).toBe(-2);
  });
+ it('restores bounded HP on successful healing actions and clears Arcane Strain on cleansing actions',()=>{
+  const healed=evaluateConsequences({...base,currentHp:3,maxHp:6,category:'magical',risk:'moderate',tier:'success',actionText:'I cast healing light'});
+  expect(healed.hpDelta).toBe(2);
+  expect(healed.summary).toContain('Restored +2 HP');
+
+  const capped=evaluateConsequences({...base,currentHp:5,maxHp:6,category:'magical',risk:'moderate',tier:'extraordinary_success',actionText:'I cast healing light'});
+  expect(capped.hpDelta).toBe(1);
+
+  const cleansed=evaluateConsequences({...base,currentHp:6,maxHp:6,category:'magical',risk:'moderate',tier:'success',actionText:'I cast cleanse aura',existingConditions:[{id:'arcane-strain',name:'Arcane Strain',description:'Strain',source:'Backlash',createdAt:base.createdAt}]});
+  expect(cleansed.clearedConditionId).toBe('arcane-strain');
+  expect(cleansed.summary).toContain('Cleared condition: Arcane Strain');
+ });
 });

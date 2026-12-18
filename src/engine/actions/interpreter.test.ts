@@ -18,6 +18,8 @@ describe('free-form action categorization',()=>{
  });
  it('scales DCs and magical risk across easy, moderate, and hard cues instead of hardcoding 15',()=>{
   expect(interpretAction('I cast minor light cantrip')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
+  expect(interpretAction('I cast healing spell')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
+  expect(interpretAction('I drink a healing potion')).toMatchObject({category:'crafting',proposedCheck:{skill:'medicine',dc:12}});
   expect(interpretAction('I quietly sneak through the dim shadow')).toMatchObject({category:'stealth',proposedCheck:{dc:10}});
   expect(interpretAction('I decode the ancient forbidden seal')).toMatchObject({category:'investigation',proposedCheck:{dc:15}});
  });

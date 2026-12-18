@@ -1,4 +1,4 @@
-import { ActionInputSchema, CampaignSchema, type AbilityStatus, type ActionOutcome, type Campaign, type InventoryItem, type Quest, type RollHistoryEntry } from '../domain';
+import { ActionInputSchema, CampaignSchema, type AbilityStatus, type ActionOutcome, type Campaign, type Condition, type InventoryItem, type Quest, type RollHistoryEntry } from '../domain';
 import { NARRATIVE_PROMPT_VERSION, ProviderError, type Narrative, type NarrativeContext, type ProviderConfig, type ResolvedCheckSummary } from '../ai/provider';
 import type { OfflineResolution, OfflineTurn } from '../engine/story';
 import { addCondition, adjustHitPoints, classifyOutcomeTier, removeCondition, resolveCheck, type CheckRequest } from '../engine/rules/srd52';
@@ -65,8 +65,10 @@ export class TurnCoordinator {
       const roll:RollHistoryEntry={...rawRoll,tier};
       nextRolls=[...nextRolls,roll];rollIds.push(roll.id);
       finalTier=tier;finalDc=rawRoll.dc;
-      const consequence=evaluateConsequences({actionId:playerId,category:step.category,risk:step.risk,tier,currentHp:nextCharacter.hp,existingConditions:nextCharacter.conditions,createdAt});
-      nextCharacter={...nextCharacter,hp:adjustHitPoints(nextCharacter.hp,nextCharacter.maxHp,consequence.hpDelta),conditions:consequence.addedCondition?addCondition(nextCharacter.conditions,consequence.addedCondition):nextCharacter.conditions};
+      const consequence=evaluateConsequences({actionId:playerId,category:step.category,risk:step.risk,tier,currentHp:nextCharacter.hp,maxHp:nextCharacter.maxHp,actionText:step.text,existingConditions:nextCharacter.conditions,createdAt});
+      const withAdded:Condition[]=consequence.addedCondition?addCondition(nextCharacter.conditions,consequence.addedCondition):nextCharacter.conditions;
+      const nextConditions:Condition[]=consequence.clearedConditionId?removeCondition(withAdded,consequence.clearedConditionId):withAdded;
+      nextCharacter={...nextCharacter,hp:adjustHitPoints(nextCharacter.hp,nextCharacter.maxHp,consequence.hpDelta),conditions:nextConditions};
       consequenceNotes.push(...consequence.summary);
       if(!abilityResolved&&(attempt.matched||attempt.proposed)&&(step.category===interpretation.category||index===steps.length-1)){
        const contextKey=`${step.category}:${interpretation.target??step.text.toLowerCase().slice(0,40)}:${rawRoll.dc}`;

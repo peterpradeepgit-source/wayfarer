@@ -6,22 +6,25 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 beforeEach(async()=>{const storage=()=>{const values=new Map<string,string>();return {getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,String(value)),removeItem:(key:string)=>values.delete(key),clear:()=>values.clear()};};vi.stubGlobal('localStorage',storage());vi.stubGlobal('sessionStorage',storage());await db.delete();await db.open();});
 
 describe('campaign UI flow',()=>{
- it('creates a character and lets the saved story reach zero hit points',async()=>{
-  let id=0;vi.stubGlobal('crypto',{randomUUID:()=>`test-${++id}`});render(<App/>);
+ it('keeps HP and status effects read-only on the character card and updates them only via game mechanics',async()=>{
+  let id=0;vi.stubGlobal('crypto',{randomUUID:()=>`test-${++id}`,getRandomValues:(arr:Uint32Array)=>{arr.fill(0);return arr;}});render(<App/>);
   fireEvent.click(await screen.findByRole('button',{name:/begin a new story/i}));
   fireEvent.change(screen.getByPlaceholderText('What are you called?'),{target:{value:'Mira'}});
   fireEvent.change(screen.getByLabelText('Your character, in your words'),{target:{value:'A curious mapmaker seeking a lost road.'}});
   fireEvent.click(screen.getByRole('button',{name:/create character/i}));
   expect(await screen.findByText('Mira',{selector:'.character-name'})).toBeInTheDocument();
-  expect(screen.queryByText('THE DUNGEON MASTER')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByPlaceholderText('What do you do? Describe any action…'),{target:{value:'Talk to the stranger'}});
-  fireEvent.submit(screen.getByPlaceholderText('What do you do? Describe any action…').closest('form')!);
-  await waitFor(()=>expect(document.querySelector('.story-choice')?.textContent).toBe('You talk to the stranger'));
-  expect(screen.queryByText('MIRA',{selector:'.turn-label'})).not.toBeInTheDocument();
-  expect(screen.queryByText('THE DUNGEON MASTER')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:/damage one hit point|heal one hit point/i})).not.toBeInTheDocument();
   const health=screen.getByText(/\d+\/\d+ HP/);const max=Number(health.textContent?.split('/')[1].split(' ')[0]);
-  for(let index=0;index<max;index++){fireEvent.click(screen.getByRole('button',{name:'Damage one hit point'}));await waitFor(()=>expect(screen.getByText(new RegExp(`^${max-index-1}\\/${max} HP$`))).toBeInTheDocument());}
-  expect(screen.getByText(new RegExp(`^0\\/${max} HP$`))).toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText('What do you do? Describe any action…'),{target:{value:'I cast dark magic at the sealed mark'}});
+  fireEvent.submit(screen.getByPlaceholderText('What do you do? Describe any action…').closest('form')!);
+  fireEvent.click(await screen.findByRole('button',{name:/confirm & attempt/i}));
+  await waitFor(()=>expect(screen.getByText(new RegExp(`^${max-1}\\/${max} HP$`))).toBeInTheDocument());
+  expect(screen.getByText('Arcane Strain',{selector:'.condition-list span'})).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:/arcane strain|clear condition/i})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:/world/i}));
+  fireEvent.click(screen.getByRole('button',{name:/rest \(\+4h, \+1 hp\)/i}));
+  await waitFor(()=>expect(screen.getByText(new RegExp(`^${max}\\/${max} HP$`))).toBeInTheDocument());
+  expect(screen.queryByText('Arcane Strain',{selector:'.condition-list span'})).not.toBeInTheDocument();
  });
  it('opens provider settings from the responsive sidebar control and updates topbar status on save',async()=>{
   render(<App/>);fireEvent.click(await screen.findByRole('button',{name:/begin a new story/i}));

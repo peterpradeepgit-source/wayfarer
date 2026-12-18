@@ -85,4 +85,11 @@ describe('TurnCoordinator',()=>{
   const rested=await coordinator.advanceTime('c1',4,true);
   expect(rested.inGameHours).toBe(6);
  });
+ it('restores HP deterministically when a healing spell check succeeds',async()=>{
+  let saved=campaign();
+  const coordinator=new TurnCoordinator({load:async()=>saved,save:async(next)=>{saved=next;},offline,providerConfig:()=>({endpoint:'',model:''}),generate:async()=>({narrative:'unused',suggestions:[]}),createId:()=>crypto.randomUUID(),now:()=>new Date().toISOString(),randomInt:()=>16});
+  const after=await coordinator.submit('c1','I cast healing light');
+  expect(after.character?.hp).toBe(10);
+  expect(after.turns[0].consequences?.some(note=>note.includes('Restored +2 HP'))).toBe(true);
+ });
 });
