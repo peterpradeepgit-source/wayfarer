@@ -89,4 +89,12 @@ describe('ability discovery, learning, and mastery',()=>{
   }).ability!;
   expect(learned.status).toBe('learned');
  });
+
+ it('classifies known SRD 5.2.1 spells and class features as ruleset rather than homebrew',()=>{
+  const srdAttempt=detectAbilityAttempt('I cast Minor Illusion near the gate','magical',[]);
+  expect(srdAttempt.proposed).toMatchObject({name:'Minor Illusion',source:'ruleset',homebrew:false});
+  const res=applyAbilityOutcome({attempt:srdAttempt,tier:'success',dc:12,contextKey:'illusion:gate:12',id:'ab-srd',now});
+  expect(res.summary[0]).toContain('(SRD 5.2.1)');
+  expect(masteryModifier({...res.ability!,status:'learned',stage:'adept'})?.source).toBe('Mastery (Minor Illusion)');
+ });
 });

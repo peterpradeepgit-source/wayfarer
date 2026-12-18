@@ -20,6 +20,8 @@ describe('free-form action categorization',()=>{
   expect(interpretAction('I cast minor light cantrip')).toMatchObject({category:'magical',risk:'low',proposedCheck:{dc:9}});
   expect(interpretAction('lets try something simplet like having the light spell move around on command')).toMatchObject({category:'magical',risk:'low',proposedCheck:{dc:9}});
   expect(interpretAction('I practice illusion magic using manipulation of light')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
+  expect(interpretAction('You prepare a spell to detect the entity')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{skill:'arcana',dc:12}});
+  expect(interpretAction('I have a high affinity in fire spells lets try to have a fire bind engraved on the ground')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{skill:'arcana',dc:12}});
   expect(interpretAction('I cast healing spell')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
   expect(interpretAction('I drink a healing potion')).toMatchObject({category:'crafting',proposedCheck:{skill:'medicine',dc:12}});
   expect(interpretAction('I quietly sneak through the dim shadow')).toMatchObject({category:'stealth',proposedCheck:{dc:10}});

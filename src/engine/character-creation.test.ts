@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyBackgroundIncreases, CLASS_PROFILES, defaultAbilityIncreases, reassignStandardArray } from './character-creation';
+import { applyBackgroundIncreases, CLASS_PROFILES, defaultAbilityIncreases, reassignStandardArray, startingAbilities } from './character-creation';
 
 describe('character ability assignment',()=>{
  it('starts with class-specific standard-array suggestions',()=>{
@@ -18,5 +18,13 @@ describe('character ability assignment',()=>{
  });
  it('supports +1 to each of the background abilities',()=>{
   expect(applyBackgroundIncreases(CLASS_PROFILES.Wizard.scores,'Acolyte','three_plus_one','intelligence','wisdom')).toMatchObject({intelligence:16,wisdom:15,charisma:11});
+ });
+ it('seeds official SRD 5.2.1 starting abilities per class with homebrew false',()=>{
+  let id=0;const now='2026-12-18T00:00:00.000Z';
+  const wizard=startingAbilities('Wizard',()=>`ab-${++id}`,now);
+  expect(wizard.map(a=>a.name)).toContain('Light');
+  expect(wizard.every(a=>a.source==='ruleset'&&a.homebrew===false&&a.status==='learned')).toBe(true);
+  const rogue=startingAbilities('Rogue',()=>`ab-${++id}`,now);
+  expect(rogue.map(a=>a.name)).toContain('Sneak Attack');
  });
 });

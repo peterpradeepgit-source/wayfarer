@@ -27,9 +27,14 @@ describe('basic character state helpers',()=>{
  it('requires a stack group for grouped stacking rules',()=>expect(()=>resolveCheck({...base,modifiers:[{source:'Advantageous position',value:2,stackRule:'highest'}]},()=>10)).toThrow('requires a stack group'));
  it('keeps hit points within zero and maximum',()=>{expect(adjustHitPoints(4,10,-8)).toBe(0);expect(adjustHitPoints(8,10,5)).toBe(10);});
  it('adds a condition once and removes it by stable ID',()=>{const condition={id:'poisoned',name:'Poisoned'};const added=addCondition([condition],condition);expect(added).toHaveLength(1);expect(removeCondition(added,'poisoned')).toEqual([]);});
- it('applies condition disadvantage for Poisoned and Arcane Strain on checks',()=>{
-  const faces=[18,4];const result=resolveCheck({...base,conditions:['Arcane Strain']},()=>faces.shift()??1);
-  expect(result.advantage).toBe('disadvantage');expect(result.keptResult).toBe(4);
+ it('applies Poisoned disadvantage on checks and scopes Arcane Strain disadvantage to Arcana',()=>{
+  const faces=[18,4];
+  const poisoned=resolveCheck({...base,conditions:['Poisoned']},()=>faces.shift()??1);
+  expect(poisoned.advantage).toBe('disadvantage');expect(poisoned.keptResult).toBe(4);
+  expect(resolveCheck({...base,conditions:['Arcane Strain']},()=>14).advantage).toBe('normal');
+  const arcana=[18,4];
+  const strained=resolveCheck({...base,ability:'intelligence',skill:'arcana',conditions:['Arcane Strain']},()=>arcana.shift()??1);
+  expect(strained.advantage).toBe('disadvantage');expect(strained.keptResult).toBe(4);
  });
  it('classifies homebrew outcome tiers over SRD totals without altering pass/fail',()=>{
   expect(classifyOutcomeTier(20,15,{risk:'moderate'})).toBe('extraordinary_success');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateConsequences } from './consequences';
+import { detectHealingTarget, evaluateConsequences } from './consequences';
 
 const base={actionId:'act-1',currentHp:10,existingConditions:[],createdAt:'2026-12-18T00:00:00.000Z'};
 
@@ -32,5 +32,16 @@ describe('deterministic consequence engine',()=>{
   const cleansed=evaluateConsequences({...base,currentHp:6,maxHp:6,category:'magical',risk:'moderate',tier:'success',actionText:'I cast cleanse aura',existingConditions:[{id:'arcane-strain',name:'Arcane Strain',description:'Strain',source:'Backlash',createdAt:base.createdAt}]});
   expect(cleansed.clearedConditionId).toBe('arcane-strain');
   expect(cleansed.summary).toContain('Cleared condition: Arcane Strain');
+ });
+ it('does not heal player HP when casting a heal on another character',()=>{
+  expect(detectHealingTarget('I cast healing light')).toBe('self');
+  expect(detectHealingTarget('I heal myself')).toBe('self');
+  expect(detectHealingTarget('I mend my wounds')).toBe('self');
+  expect(detectHealingTarget('I cast healing spell on Elara')).toBe('other');
+  expect(detectHealingTarget('I bandage the wounded guard')).toBe('other');
+
+  const allyHeal=evaluateConsequences({...base,currentHp:3,maxHp:6,category:'magical',risk:'moderate',tier:'success',actionText:'I cast healing spell on Elara'});
+  expect(allyHeal.hpDelta).toBe(0);
+  expect(allyHeal.summary).toContain('Healed another character (no self HP change)');
  });
 });

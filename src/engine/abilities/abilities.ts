@@ -13,12 +13,43 @@ export function stageForXp(xp:number):AbilityMasteryStage {
  return STAGE_THRESHOLDS.find(([,threshold])=>xp>=threshold)?.[0]??'novice';
 }
 
-/** Bounded homebrew mastery modifier for learned/mastered abilities; never grants unlimited bonuses. */
+/** Bounded mastery modifier for learned/mastered abilities; never grants unlimited bonuses. */
 export function masteryModifier(ability:Ability):RollModifier|undefined {
  if(ability.status!=='learned'&&ability.status!=='mastered')return undefined;
  const value=ability.stage==='master'?2:ability.stage==='adept'||ability.stage==='expert'?1:0;
  if(!value)return undefined;
- return {source:`Homebrew mastery (${ability.name})`,value,stackGroup:'ability-mastery',stackRule:'highest'};
+ return {source:`${ability.homebrew?'Homebrew mastery':'Mastery'} (${ability.name})`,value,stackGroup:'ability-mastery',stackRule:'highest'};
+}
+
+type RulesetAbilityTemplate=Omit<Ability,'id'|'status'|'source'|'homebrew'|'stage'|'masteryXp'|'successfulUses'|'failedUses'|'lastContextHash'|'evolvedFromId'|'evolutionBranch'|'createdAt'|'updatedAt'>;
+
+export const SRD_RULESET_ABILITIES:Record<string,RulesetAbilityTemplate>={
+ 'light':{name:'Light',type:'spell',category:'magical',description:'SRD 5.2.1 evocation cantrip creating bright illumination (20 ft) and dim light (20 ft).',ability:'intelligence',skill:'arcana',resourceCost:'1 action · Cantrip',limitations:'Single object at touch range; lasts 1 hour.'},
+ 'mage hand':{name:'Mage Hand',type:'spell',category:'magical',description:'SRD 5.2.1 conjuration cantrip summoning a spectral floating hand for light manipulation.',ability:'intelligence',skill:'arcana',resourceCost:'1 action · Cantrip',limitations:'30 ft range; lifts up to 10 lb and cannot attack.'},
+ 'minor illusion':{name:'Minor Illusion',type:'spell',category:'magical',description:'SRD 5.2.1 illusion cantrip producing a simple sound or stationary image.',ability:'intelligence',skill:'arcana',resourceCost:'1 action · Cantrip',limitations:'30 ft range; fits within a 5-foot cube for 1 minute.'},
+ 'fire bolt':{name:'Fire Bolt',type:'spell',category:'combat',description:'SRD 5.2.1 evocation cantrip hurling a mote of fire at one target.',ability:'intelligence',skill:'arcana',resourceCost:'1 action · Cantrip',limitations:'120 ft range; requires a ranged spell attack roll.'},
+ 'magic missile':{name:'Magic Missile',type:'spell',category:'combat',description:'SRD 5.2.1 1st-level evocation spell firing glowing darts of force.',ability:'intelligence',skill:'arcana',resourceCost:'1 action · 1st-level slot',limitations:'120 ft range; consumes a 1st-level spell slot.'},
+ 'shield':{name:'Shield',type:'spell',category:'magical',description:'SRD 5.2.1 1st-level abjuration spell raising an invisible barrier of force.',ability:'intelligence',skill:'arcana',resourceCost:'1 reaction · 1st-level slot',limitations:'Personal barrier lasting until the start of your next turn.'},
+ 'detect magic':{name:'Detect Magic',type:'spell',category:'investigation',description:'SRD 5.2.1 1st-level divination spell revealing magical auras within 30 feet.',ability:'intelligence',skill:'arcana',resourceCost:'1 action · 1st-level / Ritual',limitations:'Requires concentration up to 10 minutes; blocked by thick stone or lead.'},
+ 'cure wounds':{name:'Cure Wounds',type:'spell',category:'magical',description:'SRD 5.2.1 1st-level evocation spell mending wounds through touch.',ability:'wisdom',skill:'medicine',resourceCost:'1 action · 1st-level slot',limitations:'Touch range; consumes a 1st-level spell slot.'},
+ 'healing word':{name:'Healing Word',type:'spell',category:'magical',description:'SRD 5.2.1 1st-level evocation spell speaking a brief restorative word at range.',ability:'wisdom',skill:'medicine',resourceCost:'1 bonus action · 1st-level slot',limitations:'60 ft range; consumes a 1st-level spell slot.'},
+ 'sacred flame':{name:'Sacred Flame',type:'spell',category:'combat',description:'SRD 5.2.1 evocation cantrip calling flame-like radiance down onto one creature.',ability:'wisdom',skill:'religion',resourceCost:'1 action · Cantrip',limitations:'60 ft range; target avoids on a successful Dexterity save.'},
+ 'vicious mockery':{name:'Vicious Mockery',type:'spell',category:'social',description:'SRD 5.2.1 enchantment cantrip weaving psychic barbs into sharp insults.',ability:'charisma',skill:'performance',resourceCost:'1 action · Cantrip',limitations:'60 ft range; target must hear and make a Wisdom save.'},
+ 'thunderwave':{name:'Thunderwave',type:'spell',category:'combat',description:'SRD 5.2.1 1st-level evocation spell unleashing a wave of thunderous force.',ability:'charisma',skill:'arcana',resourceCost:'1 action · 1st-level slot',limitations:'15-foot cube; audible up to 300 feet away.'},
+ 'goodberry':{name:'Goodberry',type:'spell',category:'survival',description:'SRD 5.2.1 transmutation spell infusing up to ten berries with restorative nourishment.',ability:'wisdom',skill:'survival',resourceCost:'1 action · 1st-level slot',limitations:'Berries lose potency after 24 hours.'},
+ "hunter's mark":{name:"Hunter's Mark",type:'spell',category:'survival',description:'SRD 5.2.1 1st-level divination spell mystically marking a quarry for tracking.',ability:'wisdom',skill:'survival',resourceCost:'1 bonus action · 1st-level slot',limitations:'90 ft range; requires concentration.'},
+ 'second wind':{name:'Second Wind',type:'special',category:'survival',description:'SRD 5.2.1 Fighter feature drawing on stamina reserves to recover mid-fight.',ability:'constitution',skill:'athletics',resourceCost:'1 bonus action · 1/short rest',limitations:'Personal recovery; recharges on a short or long rest.'},
+ 'action surge':{name:'Action Surge',type:'special',category:'combat',description:'SRD 5.2.1 Fighter feature pushing past normal limits for an extra burst of effort.',ability:'strength',skill:'athletics',resourceCost:'Free · 1/short rest',limitations:'Once per turn; recharges on a short or long rest.'},
+ 'sneak attack':{name:'Sneak Attack',type:'special',category:'combat',description:'SRD 5.2.1 Rogue feature exploiting a distraction to strike a target cleanly.',ability:'dexterity',skill:'stealth',resourceCost:'1/turn · Finesse/Ranged',limitations:'Requires advantage or an engaged ally within 5 feet.'},
+ 'cunning action':{name:'Cunning Action',type:'skill',category:'stealth',description:'SRD 5.2.1 Rogue feature using quick reflexes to Dash, Disengage, or Hide.',ability:'dexterity',skill:'stealth',resourceCost:'1 bonus action',limitations:'Covers Dash, Disengage, or Hide only.'},
+ 'favored enemy':{name:'Favored Enemy',type:'trait',category:'survival',description:'SRD 5.2.1 Ranger feature sharpening recall and tracking against practiced quarries.',ability:'wisdom',skill:'survival',resourceCost:'Passive',limitations:'Applies to tracking and lore about studied foes.'},
+ 'bardic inspiration':{name:'Bardic Inspiration',type:'special',category:'social',description:'SRD 5.2.1 Bard feature stirring allies through music or words.',ability:'charisma',skill:'performance',resourceCost:'1 bonus action · Long rest',limitations:'Grants one inspiration die within 60 feet.'},
+ 'arcane recovery':{name:'Arcane Recovery',type:'special',category:'magical',description:'SRD 5.2.1 Wizard feature studying a spellbook during rest to regain magical focus.',ability:'intelligence',skill:'arcana',resourceCost:'Short rest · 1/day',limitations:'Usable once per day during a short rest.'},
+};
+
+export function findSrdAbilityTemplate(phrase:string):RulesetAbilityTemplate|undefined {
+ const key=phrase.trim().toLowerCase().replace(/’/g,"'");
+ return SRD_RULESET_ABILITIES[key];
 }
 
 function titleCase(text:string){
@@ -67,6 +98,21 @@ export function detectAbilityAttempt(
  }
 
  const name=titleCase(rawPhrase).slice(0,60);
+ const srdMatch=findSrdAbilityTemplate(rawPhrase);
+ if(srdMatch){
+  return {
+   proposed:{
+    ...srdMatch,
+    source:'ruleset',
+    status:'proposed',
+    homebrew:false,
+    stage:'novice',
+    masteryXp:0,
+    successfulUses:0,
+    failedUses:0,
+   },
+  };
+ }
  const type:Ability['type']=category==='magical'||Boolean(spellMatch)?'spell':category==='crafting'?'skill':'special';
  return {
   proposed:{
@@ -152,11 +198,11 @@ export function applyAbilityOutcome(input:{
  const base=input.attempt.proposed;
  if(input.tier==='extraordinary_success'){
   const created=AbilitySchema.parse({...base,id:input.id,status:'learned',masteryXp:15,successfulUses:1,lastContextHash:contextHash,createdAt:input.now,updatedAt:input.now});
-  return {ability:created,summary:[`Ability learned: ${created.name} (Homebrew)`]};
+  return {ability:created,summary:[`Ability learned: ${created.name}${created.homebrew?' (Homebrew)':' (SRD 5.2.1)'}`]};
  }
  if(succeeded){
   const created=AbilitySchema.parse({...base,id:input.id,status:'experimental',masteryXp:5,successfulUses:1,lastContextHash:contextHash,createdAt:input.now,updatedAt:input.now});
-  return {ability:created,summary:[`Discovered experimental ability: ${created.name} (Homebrew)`]};
+  return {ability:created,summary:[`Discovered experimental ability: ${created.name}${created.homebrew?' (Homebrew)':' (SRD 5.2.1)'}`]};
  }
  if(input.tier==='partial_success'){
   const created=AbilitySchema.parse({...base,id:input.id,status:'proposed',masteryXp:0,successfulUses:0,lastContextHash:contextHash,createdAt:input.now,updatedAt:input.now});

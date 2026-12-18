@@ -12,7 +12,7 @@ export type ActionInterpretation=z.infer<typeof ActionInterpretationSchema>;
 
 const categories:Array<[ActionCategory,RegExp]>=[
  ['combat',/\b(attack|strike|fight|shoot|stab|punch|defend|disarm|weapon|combat)\b/],
- ['magical',/\b(cast|spell|magic|arcane|enchant|curse|ritual|summon|channel)\b/],
+ ['magical',/\b(cast|spells?|magics?|arcane|enchant|curse|ritual|summon|channel|cantrips?|illusions?|glyph|sigil|engrave|engraved)\b/],
  ['social',/\b(talk|ask|speak|greet|persuade|deceive|intimidate|convince|negotiate|tell|bluff|threaten|bribe)\b/],
  ['investigation',/\b(inspect|search|examine|investigate|study|look|listen|read|decode|cipher)\b/],
  ['stealth',/\b(sneak|hide|conceal|quietly|sneaking|pickpocket)\b/],
@@ -25,8 +25,9 @@ const categories:Array<[ActionCategory,RegExp]>=[
 const EASY_CUE=/\b(minor|simple|simpler|simplet|basic|cantrip|small|tiny|gentle|soft|subtle|careful|distracted|sleeping|unlocked|dim|cover|shadow|practice|experiment)\b/;
 const HARD_CUE=/\b(master|ancient|cursed|forbidden|grand|impossible|blind|vault|giant|dragon|heavy|fortified|heavily)\b/;
 const DANGEROUS_MAGIC_CUE=/\b(dark|curse|forbidden|blood|summon|fireball|lightning|blast|bolt|strike|kill|destroy|explosion|ritual|necromanc)/;
+export const isDangerousMagic=(text:string)=>DANGEROUS_MAGIC_CUE.test(text.toLowerCase());
 const CANTRIP_MAGIC_CUE=/\b(light|glow|illuminate|hover|float|move|whisper|cantrip|minor|simple|simpler|simplet|basic|tiny|gentle|soft|warm|chill)\b/;
-const MODERATE_MAGIC_CUE=/\b(heal|healing|cure|mend|restore|soothe|calm|purify|cleanse|illusion|derive|ward|shield|mirror|practice|experiment)\b/;
+const MODERATE_MAGIC_CUE=/\b(heal|healing|cure|mend|restore|soothe|calm|purify|cleanse|illusion|derive|ward|shield|mirror|practice|experiment|detect|sense|identify|scry|reveal|prepare|bind|engrave|engraved|glyph|sigil)\b/;
 
 function dcLabelFor(dc:number){
  if(dc<=7)return `Very Easy (DC ${dc})`;

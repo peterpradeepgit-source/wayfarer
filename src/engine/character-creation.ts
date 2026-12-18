@@ -1,4 +1,6 @@
-import type { AbilityName, Attributes, BackgroundName, ClassName, InventoryItem, Skill } from '../domain';
+import type { Ability, AbilityName, Attributes, BackgroundName, ClassName, InventoryItem, Skill } from '../domain';
+import { AbilitySchema } from '../domain';
+import { findSrdAbilityTemplate } from './abilities/abilities';
 
 export type ClassProfile={scores:Attributes;skills:Skill[];saves:AbilityName[];hitDie:6|8|10};
 const scores=(strength:number,dexterity:number,constitution:number,intelligence:number,wisdom:number,charisma:number):Attributes=>({strength,dexterity,constitution,intelligence,wisdom,charisma});
@@ -56,4 +58,19 @@ export function startingInventory(className:ClassName,createId:()=>string):Inven
   Bard:[{name:'Rapier',kind:'weapon',quantity:1,equipped:true},{name:'Lute',kind:'tool',quantity:1,equipped:true},{name:'Traveler’s Pack',kind:'misc',quantity:1,equipped:false}],
  };
  return presets[className].map(item=>({...item,id:createId()}));
+}
+
+export function startingAbilities(className:ClassName,createId:()=>string,now:string):Ability[] {
+ const presets:Record<ClassName,string[]>={
+  Ranger:['favored enemy',"hunter's mark",'goodberry'],
+  Fighter:['second wind','action surge'],
+  Wizard:['light','mage hand','magic missile','arcane recovery'],
+  Rogue:['sneak attack','cunning action'],
+  Cleric:['light','cure wounds','sacred flame'],
+  Bard:['bardic inspiration','vicious mockery','healing word'],
+ };
+ return presets[className]
+  .map(key=>findSrdAbilityTemplate(key))
+  .filter((tpl):tpl is NonNullable<typeof tpl>=>Boolean(tpl))
+  .map(tpl=>AbilitySchema.parse({...tpl,id:createId(),source:'ruleset',status:'learned',homebrew:false,stage:'novice',masteryXp:0,successfulUses:0,failedUses:0,createdAt:now,updatedAt:now}));
 }
