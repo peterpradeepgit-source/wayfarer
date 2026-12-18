@@ -13,6 +13,23 @@ type TurnCoordinatorPorts={load:(campaignId:string)=>Promise<Campaign|undefined>
 export class PendingTurnError extends Error{constructor(readonly turnId:string,cause:unknown){super(cause instanceof Error?cause.message:'The Dungeon Master could not answer. Retry the response.');this.name='PendingTurnError';}}
 type TurnListener=(campaign:Campaign)=>void;
 
+function grantInventoryItem(inventory:InventoryItem[],name:string,kind:InventoryItem['kind'],id:string):InventoryItem[]{
+ const clean=name.trim().slice(0,80);
+ if(!clean)return inventory;
+ const idx=inventory.findIndex(item=>item.name.toLowerCase()===clean.toLowerCase());
+ if(idx>=0)return inventory.map((item,i)=>i===idx?{...item,quantity:Math.min(999,item.quantity+1)}:item);
+ return [...inventory,{id,name:clean,kind,quantity:1,equipped:false}];
+}
+
+function craftedItemFromStep(text:string):{name:string;kind:InventoryItem['kind']}|undefined{
+ const match=/\b(?:craft|brew|forge|make|mix|forage|gather|scavenge)\s+(?:a|an|the|some)?\s*([a-z][a-z -]{2,32}?)(?=\s+(?:from|with|for|at|in|using|to)\b|[.!?,;]|$)/i.exec(text);
+ if(!match)return undefined;
+ const raw=match[1].trim().split(/\s+/).map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(' ');
+ if(!raw)return undefined;
+ const kind:InventoryItem['kind']=/\b(salve|tonic|potion|elixir|herb|ration|poultice|remedy|bandage)\b/i.test(raw)?'consumable':/\b(rope|torch|kit|lockpick|compass|tool|lantern)\b/i.test(raw)?'tool':'misc';
+ return {name:raw,kind};
+}
+
 /** Owns validation, deterministic check/ability/consequence resolution, pending-action persistence, provider retries, and commits. */
 export class TurnCoordinator {
  private readonly activeCampaigns=new Set<string>();private readonly writeTails=new Map<string,Promise<void>>();private readonly listeners=new Set<TurnListener>();
@@ -68,10 +85,14 @@ export class TurnCoordinator {
       const consequence=evaluateConsequences({actionId:playerId,category:step.category,risk:step.risk,tier,currentHp:nextCharacter.hp,maxHp:nextCharacter.maxHp,actionText:step.text,existingConditions:nextCharacter.conditions,createdAt});
       const withAdded:Condition[]=consequence.addedCondition?addCondition(nextCharacter.conditions,consequence.addedCondition):nextCharacter.conditions;
       const nextConditions:Condition[]=consequence.clearedConditionId?removeCondition(withAdded,consequence.clearedConditionId):withAdded;
-      nextCharacter={...nextCharacter,hp:adjustHitPoints(nextCharacter.hp,nextCharacter.maxHp,consequence.hpDelta),conditions:nextConditions};
+      const earned=(tier==='success'||tier==='extraordinary_success')&&(step.category==='crafting'||step.category==='survival')?craftedItemFromStep(step.text):undefined;
+      const baseInventory:InventoryItem[]=nextCharacter.inventory??[];
+      const nextInventory:InventoryItem[]=earned?grantInventoryItem(baseInventory,earned.name,earned.kind,this.ports.createId()):baseInventory;
+      if(earned)consequenceNotes.push(`Item gained: ${earned.name}`);
+      nextCharacter={...nextCharacter,hp:adjustHitPoints(nextCharacter.hp,nextCharacter.maxHp,consequence.hpDelta),conditions:nextConditions,inventory:nextInventory};
       consequenceNotes.push(...consequence.summary);
       if(!abilityResolved&&(attempt.matched||attempt.proposed)&&(step.category===interpretation.category||index===steps.length-1)){
-       const contextKey=`${step.category}:${interpretation.target??step.text.toLowerCase().slice(0,40)}:${rawRoll.dc}`;
+       const contextKey=`${step.category}:${(interpretation.target??step.text).toLowerCase().slice(0,60)}:${rawRoll.dc}`.slice(0,120);
        const progression=applyAbilityOutcome({attempt,tier,dc:rawRoll.dc,contextKey,id:this.ports.createId(),now:createdAt});
        if(progression.ability)nextCharacter={...nextCharacter,abilities:upsertAbility(nextCharacter.abilities,progression.ability)};
        consequenceNotes.push(...progression.summary);
@@ -83,7 +104,7 @@ export class TurnCoordinator {
       }
      }
      if(steps.length===0&&(attempt.matched||attempt.proposed)){
-      const contextKey=`${interpretation.category}:${interpretation.target??action.toLowerCase().slice(0,40)}:10`;
+      const contextKey=`${interpretation.category}:${(interpretation.target??action).toLowerCase().slice(0,60)}:10`.slice(0,120);
       const progression=applyAbilityOutcome({attempt,tier:finalTier,dc:finalDc,contextKey,id:this.ports.createId(),now:createdAt});
       if(progression.ability)nextCharacter={...nextCharacter,abilities:upsertAbility(nextCharacter.abilities,progression.ability)};
       consequenceNotes.push(...progression.summary);
@@ -109,7 +130,7 @@ export class TurnCoordinator {
  async updateAbilityStatus(campaignId:string,abilityId:string,status:AbilityStatus):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character)throw new Error('Create a character before updating abilities.');const now=this.ports.now();const updated=CampaignSchema.parse({...current,character:{...current.character,abilities:setAbilityStatus(current.character.abilities,abilityId,status,now)},updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
  async evolveCharacterAbility(campaignId:string,abilityId:string,branchId:string):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character)throw new Error('Create a character before evolving abilities.');const now=this.ports.now();const {abilities}=evolveAbility(current.character.abilities,abilityId,branchId,this.ports.createId(),now);const updated=CampaignSchema.parse({...current,character:{...current.character,abilities},updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
  async beginEncounter(campaignId:string,title:string,enemies:EnemyTemplate[]):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character)throw new Error('Create a character before starting combat.');const now=this.ports.now();const encounter=startEncounter({id:this.ports.createId(),title,character:current.character,enemies,now},this.ports.randomInt);const playerHp=encounter.combatants.find(c=>c.kind==='player')?.hp??current.character.hp;const updated=CampaignSchema.parse({...current,character:{...current.character,hp:playerHp},encounter,updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
- async combatAttack(campaignId:string,targetId:string):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character||!current.encounter)throw new Error('No active encounter.');const now=this.ports.now();const {encounter,characterHp}=performPlayerAttack(current.encounter,current.character,targetId,now,this.ports.randomInt);const impact=evaluateEncounterWorldImpact({title:encounter.title,status:encounter.status,entities:current.worldEntities??[],inGameTime:current.inGameHours??0,createId:this.ports.createId,now});const nextEvents=[...(current.worldEvents??[]),...impact.events].slice(-2000);const updated=CampaignSchema.parse({...current,character:{...current.character,hp:characterHp},encounter,...(impact.entities.length?{worldEntities:impact.entities}:{}),...(nextEvents.length?{worldEvents:nextEvents}:{}),updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
+ async combatAttack(campaignId:string,targetId:string):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character||!current.encounter)throw new Error('No active encounter.');const now=this.ports.now();const {encounter,characterHp}=performPlayerAttack(current.encounter,current.character,targetId,now,this.ports.randomInt);const wonNow=current.encounter.status==='active'&&encounter.status==='victory';const inventory=wonNow?grantInventoryItem(current.character.inventory??[],'Healing Tonic','consumable',this.ports.createId()):(current.character.inventory??[]);const nextEncounter=wonNow?{...encounter,log:[...encounter.log,'Loot claimed: Healing Tonic'].slice(-200)}:encounter;const impact=evaluateEncounterWorldImpact({title:nextEncounter.title,status:nextEncounter.status,entities:current.worldEntities??[],inGameTime:current.inGameHours??0,createId:this.ports.createId,now});const nextEvents=[...(current.worldEvents??[]),...impact.events].slice(-2000);const updated=CampaignSchema.parse({...current,character:{...current.character,hp:characterHp,inventory},encounter:nextEncounter,...(impact.entities.length?{worldEntities:impact.entities}:{}),...(nextEvents.length?{worldEvents:nextEvents}:{}),updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
  async combatDefend(campaignId:string):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character||!current.encounter)throw new Error('No active encounter.');const now=this.ports.now();const {encounter,characterHp}=performPlayerDefend(current.encounter,current.character,now,this.ports.randomInt);const updated=CampaignSchema.parse({...current,character:{...current.character,hp:characterHp},encounter,updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
  async combatFlee(campaignId:string):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current?.character||!current.encounter)throw new Error('No active encounter.');const now=this.ports.now();const {encounter,characterHp}=attemptFleeEncounter(current.encounter,current.character,now,this.ports.randomInt);const impact=evaluateEncounterWorldImpact({title:encounter.title,status:encounter.status,entities:current.worldEntities??[],inGameTime:current.inGameHours??0,createId:this.ports.createId,now});const nextEvents=[...(current.worldEvents??[]),...impact.events].slice(-2000);const updated=CampaignSchema.parse({...current,character:{...current.character,hp:characterHp},encounter,...(impact.entities.length?{worldEntities:impact.entities}:{}),...(nextEvents.length?{worldEvents:nextEvents}:{}),updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}
  async advanceTime(campaignId:string,hours=4,rest=false):Promise<Campaign>{return this.exclusive(campaignId,async()=>{const current=await this.ports.load(campaignId);if(!current)throw new Error('This campaign could not be found.');const now=this.ports.now();const previousHours=current.inGameHours??0;const nextHours=previousHours+Math.max(1,Math.min(24,Math.floor(hours)));const checkpoint=advanceWorldCheckpoints({previousHours,nextHours,entities:current.worldEntities??[],createId:this.ports.createId,now});let character=current.character;const events=[...checkpoint.events];if(rest&&character){const healedHp=adjustHitPoints(character.hp,character.maxHp,1);const cleared=removeCondition(character.conditions,'arcane-strain');character={...character,hp:healedHp,conditions:cleared};events.push({id:this.ports.createId(),cause:`Rested for ${nextHours-previousHours} hours`,tier:'personal',affectedEntityIds:[],effects:['Recovered 1 HP and eased Arcane Strain'],inGameTime:nextHours,createdAt:now});}const nextEvents=[...(current.worldEvents??[]),...events].slice(-2000);const updated=CampaignSchema.parse({...current,character,inGameHours:nextHours,...(checkpoint.entities.length?{worldEntities:checkpoint.entities}:{}),...(nextEvents.length?{worldEvents:nextEvents}:{}),updatedAt:now});await this.ports.save(updated);this.publish(updated);return updated;});}

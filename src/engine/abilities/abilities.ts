@@ -98,29 +98,31 @@ export function applyAbilityOutcome(input:{
  now:string;
 }):{ability?:Ability;summary:string[]} {
  const succeeded=input.tier==='extraordinary_success'||input.tier==='success'||input.tier==='uncontrolled_success';
+ const contextHash=input.contextKey.slice(0,120);
 
  if(input.attempt.matched){
   const current=input.attempt.matched;
   if(current.status==='proposed'){
    if(succeeded){
-    const next=AbilitySchema.parse({...current,status:'experimental',successfulUses:current.successfulUses+1,masteryXp:current.masteryXp+5,lastContextHash:input.contextKey,updatedAt:input.now});
+    const next=AbilitySchema.parse({...current,status:'experimental',successfulUses:current.successfulUses+1,masteryXp:current.masteryXp+5,lastContextHash:contextHash,updatedAt:input.now});
     return {ability:next,summary:[`Ability discovered: ${next.name} (Experimental)`]};
    }
    const next=AbilitySchema.parse({...current,failedUses:current.failedUses+1,updatedAt:input.now});
    return {ability:next,summary:[]};
   }
   if(current.status==='experimental'){
-   if(succeeded&&input.dc>=12){
+   if(succeeded&&input.dc>=8&&current.lastContextHash!==contextHash){
     const uses=current.successfulUses+1;
     const learned=uses>=2||input.tier==='extraordinary_success';
-    const masteryXp=current.masteryXp+(learned?15:10);
+    const xpGain=input.dc>=12?(learned?15:10):5;
+    const masteryXp=current.masteryXp+xpGain;
     const stage=stageForXp(masteryXp);
-    const next=AbilitySchema.parse({...current,status:learned?'learned':'experimental',successfulUses:uses,masteryXp,stage,lastContextHash:input.contextKey,updatedAt:input.now});
-    return {ability:next,summary:[learned?`Ability learned: ${next.name} (+${learned?15:10} mastery XP)`:`Practiced ${next.name} (${uses}/2 meaningful uses to learn)`]};
+    const next=AbilitySchema.parse({...current,status:learned?'learned':'experimental',successfulUses:uses,masteryXp,stage,lastContextHash:contextHash,updatedAt:input.now});
+    return {ability:next,summary:[learned?`Ability learned: ${next.name} (+${xpGain} mastery XP)`:`Practiced ${next.name} (${uses}/2 meaningful uses to learn)`]};
    }
    if(input.tier==='partial_success'){
     const masteryXp=current.masteryXp+5;
-    const next=AbilitySchema.parse({...current,masteryXp,stage:stageForXp(masteryXp),lastContextHash:input.contextKey,updatedAt:input.now});
+    const next=AbilitySchema.parse({...current,masteryXp,stage:stageForXp(masteryXp),lastContextHash:contextHash,updatedAt:input.now});
     return {ability:next,summary:[`Experimental insight: ${next.name} (+5 mastery XP)`]};
    }
    const next=AbilitySchema.parse({...current,failedUses:current.failedUses+1,updatedAt:input.now});
@@ -132,7 +134,7 @@ export function applyAbilityOutcome(input:{
    const next=AbilitySchema.parse({...current,failedUses:current.failedUses+1,updatedAt:input.now});
    return {ability:next,summary:[]};
   }
-  const repeated=current.lastContextHash===input.contextKey;
+  const repeated=current.lastContextHash===contextHash;
   if(repeated||input.dc<12){
    const next=AbilitySchema.parse({...current,successfulUses:current.successfulUses+1,updatedAt:input.now});
    return {ability:next,summary:[repeated?`No mastery XP for ${next.name}: repeated unchanged context`:`No mastery XP for ${next.name}: trivial task (DC < 12)`]};
@@ -141,7 +143,7 @@ export function applyAbilityOutcome(input:{
   const masteryXp=current.masteryXp+xpGain;
   const stage=stageForXp(masteryXp);
   const status:AbilityStatus=stage==='master'?'mastered':current.status;
-  const next=AbilitySchema.parse({...current,status,stage,masteryXp,successfulUses:current.successfulUses+1,lastContextHash:input.contextKey,updatedAt:input.now});
+  const next=AbilitySchema.parse({...current,status,stage,masteryXp,successfulUses:current.successfulUses+1,lastContextHash:contextHash,updatedAt:input.now});
   const stageNote=stage!==current.stage?` → ${titleCase(stage)}`:'';
   return {ability:next,summary:[`Mastery: ${next.name} +${xpGain} XP${stageNote}`]};
  }
@@ -149,15 +151,15 @@ export function applyAbilityOutcome(input:{
  if(!input.attempt.proposed)return {summary:[]};
  const base=input.attempt.proposed;
  if(input.tier==='extraordinary_success'){
-  const created=AbilitySchema.parse({...base,id:input.id,status:'learned',masteryXp:15,successfulUses:1,lastContextHash:input.contextKey,createdAt:input.now,updatedAt:input.now});
+  const created=AbilitySchema.parse({...base,id:input.id,status:'learned',masteryXp:15,successfulUses:1,lastContextHash:contextHash,createdAt:input.now,updatedAt:input.now});
   return {ability:created,summary:[`Ability learned: ${created.name} (Homebrew)`]};
  }
  if(succeeded){
-  const created=AbilitySchema.parse({...base,id:input.id,status:'experimental',masteryXp:5,successfulUses:1,lastContextHash:input.contextKey,createdAt:input.now,updatedAt:input.now});
+  const created=AbilitySchema.parse({...base,id:input.id,status:'experimental',masteryXp:5,successfulUses:1,lastContextHash:contextHash,createdAt:input.now,updatedAt:input.now});
   return {ability:created,summary:[`Discovered experimental ability: ${created.name} (Homebrew)`]};
  }
  if(input.tier==='partial_success'){
-  const created=AbilitySchema.parse({...base,id:input.id,status:'proposed',masteryXp:0,successfulUses:0,lastContextHash:input.contextKey,createdAt:input.now,updatedAt:input.now});
+  const created=AbilitySchema.parse({...base,id:input.id,status:'proposed',masteryXp:0,successfulUses:0,lastContextHash:contextHash,createdAt:input.now,updatedAt:input.now});
   return {ability:created,summary:[`Potential ability glimpsed: ${created.name} (Proposed)`]};
  }
  return {summary:[]};

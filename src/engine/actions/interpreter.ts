@@ -22,8 +22,11 @@ const categories:Array<[ActionCategory,RegExp]>=[
  ['physical',/\b(push|pull|lift|break|jump|run|swim|carry|climb)\b/],
 ];
 
-const EASY_CUE=/\b(minor|simple|basic|cantrip|small|gentle|careful|distracted|sleeping|unlocked|dim|cover|shadow)\b/;
+const EASY_CUE=/\b(minor|simple|simpler|simplet|basic|cantrip|small|tiny|gentle|soft|subtle|careful|distracted|sleeping|unlocked|dim|cover|shadow|practice|experiment)\b/;
 const HARD_CUE=/\b(master|ancient|cursed|forbidden|grand|impossible|blind|vault|giant|dragon|heavy|fortified|heavily)\b/;
+const DANGEROUS_MAGIC_CUE=/\b(dark|curse|forbidden|blood|summon|fireball|lightning|blast|bolt|strike|kill|destroy|explosion|ritual|necromanc)/;
+const CANTRIP_MAGIC_CUE=/\b(light|glow|illuminate|hover|float|move|whisper|cantrip|minor|simple|simpler|simplet|basic|tiny|gentle|soft|warm|chill)\b/;
+const MODERATE_MAGIC_CUE=/\b(heal|healing|cure|mend|restore|soothe|calm|purify|cleanse|illusion|derive|ward|shield|mirror|practice|experiment)\b/;
 
 function dcLabelFor(dc:number){
  if(dc<=7)return `Very Easy (DC ${dc})`;
@@ -34,9 +37,10 @@ function dcLabelFor(dc:number){
  return `Very Hard (DC ${dc})`;
 }
 
-function scaledCheck(kind:'ability_check'|'skill_check',ability:ProposedCheck['ability'],skill:ProposedCheck['skill']|undefined,baseDc:number,normalized:string,potentialBacklash:string){
- const delta=HARD_CUE.test(normalized)&&!EASY_CUE.test(normalized)?3:EASY_CUE.test(normalized)&&!HARD_CUE.test(normalized)?-3:0;
- const dc=Math.max(8,Math.min(22,baseDc+delta));
+function scaledCheck(kind:'ability_check'|'skill_check',ability:ProposedCheck['ability'],skill:ProposedCheck['skill']|undefined,baseDc:number,normalized:string,potentialBacklash:string,skipEasyDelta=false){
+ const hard=HARD_CUE.test(normalized)&&!EASY_CUE.test(normalized);
+ const easy=!skipEasyDelta&&EASY_CUE.test(normalized)&&!HARD_CUE.test(normalized);
+ const dc=Math.max(8,Math.min(22,baseDc+(hard?3:easy?-3:0)));
  return {requiresCheck:true,proposedCheck:{kind,ability,...(skill?{skill}:{}),dc,dcLabel:dcLabelFor(dc)},potentialBacklash};
 }
 
@@ -47,8 +51,9 @@ function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'mode
   return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES[skill],skill,14,normalized,'Counterstrike or physical injury on failure');
  }
  if(category==='magical'){
-  const baseDc=risk==='moderate'&&!EASY_CUE.test(normalized)?12:15;
-  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.arcana,'arcana',baseDc,normalized,risk==='high'?'Arcane backlash or loss of control on failure':'Spell fizzles without backlash');
+  const baseDc=risk==='low'?9:risk==='moderate'?12:15;
+  const backlash=risk==='high'?'Arcane backlash or loss of control on failure':'Spell fizzles without backlash';
+  return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.arcana,'arcana',baseDc,normalized,backlash,risk!=='high');
  }
  if(category==='stealth'){
   return scaledCheck('skill_check',SRD_52_SKILL_ABILITIES.stealth,'stealth',13,normalized,'Exposure or heightened alert on failure');
@@ -88,8 +93,11 @@ function proposeCheck(category:ActionCategory,normalized:string,risk:'low'|'mode
 function classifySegment(segment:string){
  const normalized=segment.toLowerCase();
  const category=categories.find(([,pattern])=>pattern.test(normalized))?.[0]??'custom';
- const gentleMagic=category==='magical'&&(EASY_CUE.test(normalized)||/\b(heal|healing|cure|mend|restore|soothe|calm|purify|cleanse)\b/.test(normalized))&&!/\b(dark|curse|forbidden|blood|summon|fireball|lightning|blast|bolt)\b/.test(normalized);
- const risk:'low'|'moderate'|'high'=category==='combat'||(category==='magical'&&!gentleMagic)||/\b(risk|danger|edge|unstable|force|leap|fall|fire)\b/.test(normalized)?'high':category==='social'||category==='stealth'||category==='investigation'||gentleMagic?'moderate':'low';
+ const dangerousMagic=category==='magical'&&DANGEROUS_MAGIC_CUE.test(normalized);
+ const modMagic=category==='magical'&&!dangerousMagic&&MODERATE_MAGIC_CUE.test(normalized);
+ const lowMagic=category==='magical'&&!dangerousMagic&&!modMagic&&CANTRIP_MAGIC_CUE.test(normalized);
+ const magicRisk:'low'|'moderate'|'high'=lowMagic?'low':modMagic?'moderate':'high';
+ const risk:'low'|'moderate'|'high'=category==='magical'?magicRisk:category==='combat'||/\b(risk|danger|edge|unstable|force|leap|fall|fire)\b/.test(normalized)?'high':category==='social'||category==='stealth'||category==='investigation'?'moderate':'low';
  const check=proposeCheck(category,normalized,risk);
  return {category,risk,check};
 }

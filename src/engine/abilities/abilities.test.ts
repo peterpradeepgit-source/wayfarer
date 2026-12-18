@@ -71,4 +71,22 @@ describe('ability discovery, learning, and mastery',()=>{
   expect(evolved).toMatchObject({name:'Focused Spark Bolt',status:'learned',evolvedFromId:'ab-1',evolutionBranch:'precision',homebrew:true});
   expect(availableEvolutions(abilities[0],abilities)).toEqual([]);
  });
+
+ it('learns low-DC utility cantrips when practiced across varied contexts without farming repeats',()=>{
+  const first=applyAbilityOutcome({
+   attempt:detectAbilityAttempt('I cast minor light cantrip','magical',[]),
+   tier:'success',dc:9,contextKey:'light:camp:9',id:'ab-l1',now,
+  }).ability!;
+  expect(first.status).toBe('experimental');
+  const repeated=applyAbilityOutcome({
+   attempt:detectAbilityAttempt('I cast minor light cantrip','magical',[first]),
+   tier:'success',dc:9,contextKey:'light:camp:9',id:'ab-l2',now,
+  }).ability!;
+  expect(repeated.status).toBe('experimental');
+  const learned=applyAbilityOutcome({
+   attempt:detectAbilityAttempt('I cast minor light cantrip','magical',[repeated]),
+   tier:'success',dc:9,contextKey:'light:road:9',id:'ab-l3',now,
+  }).ability!;
+  expect(learned.status).toBe('learned');
+ });
 });

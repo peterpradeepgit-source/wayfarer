@@ -16,8 +16,10 @@ describe('free-form action categorization',()=>{
   expect(parsed.steps?.[0]).toMatchObject({category:'stealth',requiresCheck:true});
   expect(parsed.steps?.[1]).toMatchObject({category:'investigation',requiresCheck:true});
  });
- it('scales DCs and magical risk across easy, moderate, and hard cues instead of hardcoding 15',()=>{
-  expect(interpretAction('I cast minor light cantrip')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
+ it('scales DCs and magical risk across cantrips, practice, and lethal spells instead of hardcoding 15',()=>{
+  expect(interpretAction('I cast minor light cantrip')).toMatchObject({category:'magical',risk:'low',proposedCheck:{dc:9}});
+  expect(interpretAction('lets try something simplet like having the light spell move around on command')).toMatchObject({category:'magical',risk:'low',proposedCheck:{dc:9}});
+  expect(interpretAction('I practice illusion magic using manipulation of light')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
   expect(interpretAction('I cast healing spell')).toMatchObject({category:'magical',risk:'moderate',proposedCheck:{dc:12}});
   expect(interpretAction('I drink a healing potion')).toMatchObject({category:'crafting',proposedCheck:{skill:'medicine',dc:12}});
   expect(interpretAction('I quietly sneak through the dim shadow')).toMatchObject({category:'stealth',proposedCheck:{dc:10}});

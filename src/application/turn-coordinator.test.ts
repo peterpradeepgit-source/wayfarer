@@ -92,4 +92,20 @@ describe('TurnCoordinator',()=>{
   expect(after.character?.hp).toBe(10);
   expect(after.turns[0].consequences?.some(note=>note.includes('Restored +2 HP'))).toBe(true);
  });
+ it('awards deterministic items on crafting success and combat victory',async()=>{
+  let saved=campaign();
+  const coordinator=new TurnCoordinator({load:async()=>saved,save:async(next)=>{saved=next;},offline,providerConfig:()=>({endpoint:'',model:''}),generate:async()=>({narrative:'unused',suggestions:[]}),createId:()=>crypto.randomUUID(),now:()=>new Date().toISOString(),randomInt:(_min,max)=>Math.min(max,15)});
+  const crafted=await coordinator.submit('c1','I brew a healing salve');
+  expect(crafted.character?.inventory?.some(i=>i.name==='Healing Salve'&&i.kind==='consumable')).toBe(true);
+  await coordinator.beginEncounter('c1','Gate Ambush',[{id:'e1',name:'Raider',hp:5,ac:11,dexMod:0,attackBonus:2,damageDice:'1d6'}]);
+  const won=await coordinator.combatAttack('c1','e1');
+  expect(won.character?.inventory?.some(i=>i.name==='Healing Tonic'&&i.kind==='consumable')).toBe(true);
+ });
+ it('caps lastContextHash within 120 characters on long free-form ability actions',async()=>{
+  let saved=campaign();
+  const coordinator=new TurnCoordinator({load:async()=>saved,save:async(next)=>{saved=next;},offline,providerConfig:()=>({endpoint:'',model:''}),generate:async()=>({narrative:'unused',suggestions:[]}),createId:()=>crypto.randomUUID(),now:()=>new Date().toISOString(),randomInt:()=>16});
+  const longAction=`I cast light spell on ${'the ancient shimmering lantern beside the mossy cobblestone bridge '.repeat(3)}`;
+  const after=await coordinator.submit('c1',longAction);
+  expect((after.character?.abilities[0]?.lastContextHash?.length??0)).toBeLessThanOrEqual(120);
+ });
 });

@@ -47,6 +47,10 @@ describe('AI narrative boundary',()=>{
   const brief=serializeNarrativeContext(richContext);
   expect(brief.length).toBeLessThan(JSON.stringify(richContext).length*0.55);
   expect(brief.match(/Look around/g)?.length).toBe(1);
+  const longDmEnd='FINAL_DIALOGUE_HOOK';
+  const tailBrief=serializeNarrativeContext({...context,history:[{role:'dm',text:`${'Repeated intro sentence. '.repeat(25)}${longDmEnd}`}]});
+  expect(tailBrief).toContain(longDmEnd);
+  expect(tailBrief).toContain('do NOT repeat');
   const fetch=vi.fn().mockResolvedValue(reply('{"narrative":"Rain patters on slate.","suggestions":[]}'));vi.stubGlobal('fetch',fetch);
   await createCompatibleProvider({endpoint:'https://example.test/v1',model:'gpt-4o-mini'}).generate(richContext);
   const body=JSON.parse(fetch.mock.calls[0][1].body as string);

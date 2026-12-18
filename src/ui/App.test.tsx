@@ -95,7 +95,7 @@ describe('campaign UI flow',()=>{
   fireEvent.click(screen.getByRole('button',{name:/advance 4h/i}));
   await waitFor(()=>expect(screen.getByText(/Hour 4/i)).toBeInTheDocument());
  });
- it('manages character inventory items inside the story sidebar',async()=>{
+ it('keeps inventory free of manual item creation and lets players toggle carried gear',async()=>{
   render(<App/>);
   fireEvent.click(await screen.findByRole('button',{name:/begin a new story/i}));
   fireEvent.change(screen.getByPlaceholderText('What are you called?'),{target:{value:'Mira'}});
@@ -103,10 +103,11 @@ describe('campaign UI flow',()=>{
   fireEvent.click(screen.getByRole('button',{name:/create character/i}));
   expect(await screen.findByText('Mira',{selector:'.character-name'})).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:/inventory/i}));
-  expect(screen.getByText('Longbow')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Add inventory item'),{target:{value:'Silver Compass'}});
-  fireEvent.click(screen.getByRole('button',{name:'Add'}));
-  expect(await screen.findByText('Silver Compass')).toBeInTheDocument();
+  const longbow=screen.getByRole('button',{name:/longbow/i});
+  expect(longbow.textContent).toContain('Equipped');
+  expect(screen.queryByLabelText('Add inventory item')).not.toBeInTheDocument();
+  fireEvent.click(longbow);
+  await waitFor(()=>expect(screen.getByRole('button',{name:/longbow/i}).textContent).toContain('Stowed'));
  });
  it('fills provider settings from quick presets via the topbar status shortcut',async()=>{
   render(<App/>);
